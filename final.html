@@ -40,6 +40,10 @@
   .mx { display:flex; align-items:center; gap:12px; font-size:18px; white-space:nowrap; }
   .mx table { width:auto; margin:0; border:solid var(--ink); border-width:0 2px; border-radius:8px; border-collapse:separate; border-spacing:0; }
   .mx td { border:0; padding:4px 10px; }
+  .plot { margin:14px 0 22px; } .plot svg { width:100%; height:auto; display:block; }
+  .plot text { font-size:15px; fill:var(--muted); } .plot figcaption { font-size:14px; color:var(--muted); }
+  .gl { stroke:var(--line); } .gl.z { stroke:var(--muted); } .ex { fill:none; stroke:var(--accent); stroke-width:2; } .plot circle { fill:#c2571a; }
+  @media (max-width:600px) { .plot text { font-size:22px; } }
   @media (max-width:600px) { table { font-size:13px; } th, td { padding:6px 7px; } header, section.q { padding:22px 18px; } header h1 { font-size:27px; } header p { font-size:21px; } }
 </style>
 </head>
@@ -58,367 +62,324 @@
   <p>自行產生的 4×4 矩陣，以及程式算出的反矩陣：</p>
   <div class="mxs"><div class="mx"><span>A =</span><table><tr><td>0</td><td>2</td><td>1</td><td>3</td></tr><tr><td>1</td><td>1</td><td>0</td><td>2</td></tr><tr><td>2</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>3</td><td>2</td><td>0</td></tr></table></div><div class="mx"><span>A<sup>−1</sup> =</span><table><tr><td>−0.4</td><td>0.5</td><td>0.2</td><td>0.1</td></tr><tr><td>−0.2</td><td>0.5</td><td>−0.4</td><td>0.3</td></tr><tr><td>0.5</td><td>−1</td><td>0.5</td><td>0</td></tr><tr><td>0.3</td><td>0</td><td>0.1</td><td>−0.2</td></tr></table></div></div>
   <h3 class="part">方法</h3>
-  <p><code>gaussj</code> 是高斯-喬丹消去法：對 [A | I] 做列運算，把左邊的 A 化成單位矩陣 I，右邊的 I 就會變成 A<sup>−1</sup>。每一輪的步驟是：</p>
-  <ol>
-    <li>在剩下的子矩陣中，找絕對值最大的元素當樞軸。</li>
-    <li>交換列與行，把樞軸移到對角線上。</li>
-    <li>整列除以樞軸，讓對角線變成 1。</li>
-    <li>用這一列消去其他各列的同一行，讓它們變成 0。</li>
-  </ol>
-  <p>四輪做完後，把交換過的列與行還原，就得到反矩陣。這個矩陣的 a₁₁ = 0，不能直接拿來當除數，所以一定要選樞軸。</p>
+  <p>使用 Numerical Recipes 2.1 節的副程式 <code>gaussj(a,n,np,b,m,mp)</code>（高斯-喬丹消去法）。主程式從檔案 <code>a.dat</code> 讀入矩陣，再呼叫 <code>gaussj</code>。呼叫後，<code>a</code> 會被換成反矩陣，<code>b</code> 會被換成方程式 Ax = b 的解。各引數的意義：</p>
+  <ul>
+    <li><code>n</code>：矩陣的實際大小，這題是 4。</li>
+    <li><code>np</code>：主程式宣告陣列時的大小，必須 ≥ n，這裡用 10。</li>
+    <li><code>m</code>、<code>mp</code>：右側向量 b 的個數，以及宣告的大小，這裡都是 1。</li>
+  </ul>
+  <p><code>gaussj</code> 每一輪找出絕對值最大的元素當樞軸，換到對角線上，整列除以樞軸，再消去其他各列的同一行。四輪後把交換過的行還原，就得到反矩陣。這個矩陣的 a₁₁ = 0，不能直接當除數，所以一定要選樞軸。</p>
   <h3 class="part">驗算</h3>
-  <p>驗算一：反矩陣必須滿足 AA<sup>−1</sup> = A<sup>−1</sup>A = I。程式算出的兩個乘積都是單位矩陣：</p>
-  <div class="mxs"><div class="mx"><span>AA<sup>−1</sup> =</span><table><tr><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></div><div class="mx"><span>A<sup>−1</sup>A =</span><table><tr><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></div></div>
-  <div class="scroll"><table><tr><th>檢查</th><th>和 I 的最大差距</th></tr><tr><td>AA<sup>−1</sup></td><td>1.11×10<sup>−16</sup></td></tr><tr><td>A<sup>−1</sup>A</td><td>2.22×10<sup>−16</sup></td></tr></table></div>
-  <p>驗算二：取 x = (1, 2, 3, 4)，先算出 b = Ax，再用 <code>gaussj</code> 解 Ax = b，得到 x = (1.000000, 2.000000, 3.000000, 4.000000)，和原本的 x 相同。</p>
-  <p>兩種驗算都正確，差距只有倍精度實數的捨入誤差。</p>
+  <p>驗算一：<code>gaussj</code> 會覆蓋 A，所以先另存一份，再計算 A × A<sup>−1</sup>。結果是單位矩陣，和 I 的最大差距只有 1.11×10<sup>−16</sup>，屬於捨入誤差：</p>
+  <div class="mxs"><div class="mx"><span>AA<sup>−1</sup> =</span><table><tr><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></div></div>
+  <p>驗算二：取 x = (1, 2, 3, 4)，先算出 b = Ax，再由 <code>gaussj</code> 解回 x，得到 (1.000000, 2.000000, 3.000000, 4.000000)，和原本的 x 相同。</p>
   <h3 class="part">程式</h3>
-  <figure class="code"><figcaption>inverse4.f90</figcaption><pre><code>! 模組：高斯-喬丹消去法（完全樞軸）
-module gaussj_mod
-    implicit none
-    ! 64 位元倍精度實數
-    integer, parameter :: dp = kind(1.0d0)
-contains
+  <figure class="code"><figcaption>gauss_main.f</figcaption><pre><code>      program gauss_main
+c     使用 Numerical Recipes 的 gaussj 求 4x4 矩陣的反矩陣並驗算
+      implicit none
+      integer n, np, m, mp, i, j, k
+      parameter (n=4, np=10, m=1, mp=1)
+      real a(np,np), b(np,mp), a_ori(np,np), check(np,np)
+      real dev, devmax
 
-    ! 解 A X = B，並求 A 的反矩陣
-    ! 輸入：a(n,n) 為矩陣 A，b(n,m) 為 m 個右側向量
-    ! 輸出：a 變成 A 的反矩陣，b 變成解 X
-    subroutine gaussj(a, n, b, m)
-        integer, intent(in) :: n, m
-        real(dp), intent(inout) :: a(n,n), b(n,m)
-        integer :: k, i, loc(2), prow(n), pcol(n)
-        real(dp) :: pivot, factor
+c     從檔案 a.dat 讀入矩陣 A，並另存一份供驗算
+      open (unit=20, file=&#x27;a.dat&#x27;)
+      do i=1,n
+        read (20,*) ( a(i,j), j=1,n )
+      enddo
+      close (20)
+      do i=1,n
+        do j=1,n
+          a_ori(i,j) = a(i,j)
+        enddo
+      enddo
 
-        do k = 1, n
-            ! 1. 在剩下的子矩陣中找絕對值最大的元素當樞軸
-            loc = maxloc(abs(a(k:n, k:n))) + k - 1
-            prow(k) = loc(1)
-            pcol(k) = loc(2)
+c     令 b = A*(1,2,3,4)，所以方程式 A*x = b 的正確解是 (1,2,3,4)
+      do i=1,n
+        b(i,1) = 0.0
+        do j=1,n
+          b(i,1) = b(i,1) + a(i,j)*real(j)
+        enddo
+      enddo
 
-            ! 2. 交換列與行，把樞軸移到對角線 a(k,k)
-            a([k, prow(k)], :) = a([prow(k), k], :)
-            b([k, prow(k)], :) = b([prow(k), k], :)
-            a(:, [k, pcol(k)]) = a(:, [pcol(k), k])
+      write (*,*) &#x27;The matrix A is :&#x27;
+      do i=1,n
+        write (*,&#x27;(4f12.6)&#x27;) ( a(i,j), j=1,n )
+      enddo
 
-            pivot = a(k,k)
-            if (abs(pivot) &lt; tiny(1.0_dp)) stop &#x27;gaussj: 奇異矩陣，沒有反矩陣&#x27;
+c     呼叫 gaussj：a 會變成反矩陣，b 會變成解 x
+      call gaussj(a,n,np,b,m,mp)
 
-            ! 3. 第 k 列除以樞軸，讓對角線變成 1
-            !    原位置改存反矩陣的元素，不必另外開單位矩陣
-            a(k,k) = 1
-            a(k,:) = a(k,:)/pivot
-            b(k,:) = b(k,:)/pivot
+      write (*,*) &#x27;The inverse matrix is :&#x27;
+      do i=1,n
+        write (*,&#x27;(4f12.6)&#x27;) ( a(i,j), j=1,n )
+      enddo
+      write (*,*) &#x27;and the solution matrix is :&#x27;
+      write (*,&#x27;(4f12.6)&#x27;) ( b(i,1), i=1,n )
 
-            ! 4. 消去其他各列的第 k 行
-            do i = 1, n
-                if (i == k) cycle
-                factor = a(i,k)
-                a(i,k) = 0
-                a(i,:) = a(i,:) - factor*a(k,:)
-                b(i,:) = b(i,:) - factor*b(k,:)
-            end do
-        end do
-
-        ! 5. 依相反順序把交換過的列與行還原
-        do k = n, 1, -1
-            a([k, pcol(k)], :) = a([pcol(k), k], :)
-            b([k, pcol(k)], :) = b([pcol(k), k], :)
-            a(:, [k, prow(k)]) = a(:, [prow(k), k])
-        end do
-    end subroutine gaussj
-end module gaussj_mod
-
-program inverse4
-    use gaussj_mod
-    implicit none
-    integer, parameter :: n = 4
-    real(dp) :: a(n,n), ainv(n,n), b(n,1), x(n,1), eye(n,n)
-    integer :: i
-
-    ! 自行產生的 4x4 矩陣（一次寫一列，再轉置）
-    a = transpose(reshape([ real(dp) :: &amp;
-        0, 2, 1, 3, &amp;
-        1, 1, 0, 2, &amp;
-        2, 0, 1, 1, &amp;
-        1, 3, 2, 0 ], [n, n]))
-    ! 右側向量 b = A * (1,2,3,4)，所以正確解是 (1,2,3,4)
-    b(:,1) = matmul(a, [1.0_dp, 2.0_dp, 3.0_dp, 4.0_dp])
-
-    ! 單位矩陣，驗算用
-    eye = 0
-    do i = 1, n
-        eye(i,i) = 1
-    end do
-
-    ! gaussj 會覆蓋輸入，所以先複製一份
-    ainv = a
-    x = b
-    call gaussj(ainv, n, x, 1)
-
-    call show(&#x27;A =&#x27;, a)
-    call show(&#x27;inv(A) =&#x27;, ainv)
-    call show(&#x27;A * inv(A) =&#x27;, matmul(a, ainv))
-    call show(&#x27;inv(A) * A =&#x27;, matmul(ainv, a))
-    write(*, &#x27;(A,ES10.2)&#x27;) &#x27;max|A*inv(A) - I| = &#x27;, maxval(abs(matmul(a, ainv) - eye))
-    write(*, &#x27;(A,ES10.2)&#x27;) &#x27;max|inv(A)*A - I| = &#x27;, maxval(abs(matmul(ainv, a) - eye))
-    write(*, &#x27;(/,A,4F10.6)&#x27;) &#x27;x = &#x27;, x(:,1)
-
-contains
-
-    ! 印出 4x4 矩陣
-    subroutine show(title, mat)
-        character(*), intent(in) :: title
-        real(dp), intent(in) :: mat(n,n)
-        integer :: r, c
-        write(*, &#x27;(A)&#x27;) title
-        do r = 1, n
-            ! 極小的捨入誤差印成 0，避免出現 -0.000000
-            write(*, &#x27;(4F12.6)&#x27;) (merge(0.0_dp, mat(r,c), abs(mat(r,c)) &lt; 5.0e-7_dp), c = 1, n)
-        end do
-        write(*, *)
-    end subroutine show
-end program inverse4</code></pre></figure>
-  <p>以 gfortran 13.3 編譯執行，輸出如下：</p>
-  <figure class="code"><figcaption>執行結果</figcaption><pre><code>$ gfortran -Wall inverse4.f90 -o inverse4
-$ ./inverse4
-A =
+c     驗算：A * A_inv 應為單位矩陣
+      devmax = 0.0
+      do i=1,n
+        do j=1,n
+          check(i,j) = 0.0
+          do k=1,n
+            check(i,j) = check(i,j) + a_ori(i,k)*a(k,j)
+          enddo
+          dev = check(i,j)
+          if (i.eq.j) dev = dev - 1.0
+          devmax = max(devmax, abs(dev))
+        enddo
+      enddo
+      write (*,*) &#x27;Check A*A_inv result ...&#x27;
+      do i=1,n
+        write (*,&#x27;(4f12.6)&#x27;) ( check(i,j), j=1,n )
+      enddo
+      write (*,&#x27;(a,es10.2)&#x27;) &#x27; max|A*A_inv - I| = &#x27;, devmax
+      end</code></pre></figure>
+  <figure class="code"><figcaption>a.dat</figcaption><pre><code>0.0 2.0 1.0 3.0
+1.0 1.0 0.0 2.0
+2.0 0.0 1.0 1.0
+1.0 3.0 2.0 0.0</code></pre></figure>
+  <p>副程式 <code>gaussj.f</code> 使用課程網站提供的 Numerical Recipes 原檔，沒有修改。編譯時用 <code>-fdefault-real-8</code> 把實數改為倍精度。執行結果：</p>
+  <figure class="code"><figcaption>執行結果</figcaption><pre><code>$ gfortran -w -std=legacy -fdefault-real-8 gauss_main.f gaussj.f -o gauss_main
+$ ./gauss_main
+ The matrix A is :
     0.000000    2.000000    1.000000    3.000000
     1.000000    1.000000    0.000000    2.000000
     2.000000    0.000000    1.000000    1.000000
     1.000000    3.000000    2.000000    0.000000
-
-inv(A) =
+ The inverse matrix is :
    -0.400000    0.500000    0.200000    0.100000
    -0.200000    0.500000   -0.400000    0.300000
-    0.500000   -1.000000    0.500000    0.000000
+    0.500000   -1.000000    0.500000   -0.000000
     0.300000    0.000000    0.100000   -0.200000
-
-A * inv(A) =
-    1.000000    0.000000    0.000000    0.000000
-    0.000000    1.000000    0.000000    0.000000
-    0.000000    0.000000    1.000000    0.000000
+ and the solution matrix is :
+    1.000000    2.000000    3.000000    4.000000
+ Check A*A_inv result ...
+    1.000000    0.000000   -0.000000    0.000000
+    0.000000    1.000000   -0.000000    0.000000
+    0.000000    0.000000    1.000000   -0.000000
     0.000000    0.000000    0.000000    1.000000
-
-inv(A) * A =
-    1.000000    0.000000    0.000000    0.000000
-    0.000000    1.000000    0.000000    0.000000
-    0.000000    0.000000    1.000000    0.000000
-    0.000000    0.000000    0.000000    1.000000
-
-max|A*inv(A) - I| =   1.11E-16
-max|inv(A)*A - I| =   2.22E-16
-
-x =   1.000000  2.000000  3.000000  4.000000</code></pre></figure>
+ max|A*A_inv - I| =   1.11E-16</code></pre></figure>
+  <p>輸出中的 −0.000000 是極小的負數四捨五入後的顯示，數值上等於 0。</p>
 </section>
 
 <section class="q" id="q2">
   <h2>第 2 題</h2>
   <p class="prompt">使用隆巨-庫塔方法求解任意二階三階四階常微分方程式(自行產生題目)，並做驗算。</p>
   <h3>答案</h3>
-  <p>標準的隆巨-庫塔法是針對一階方程式 u′ = f(x, u) 設計的，所以先令 u₁ = y、u₂ = y′、u₃ = y″、u₄ = y‴，把 n 階方程式化成 n 個一階聯立方程式，再用四階隆巨-庫塔法（RK4）從 x = 0 算到 x = 5：</p>
-  <p class="eq">k₁ = f(x, u)<br>k₂ = f(x + h/2, u + h k₁/2)<br>k₃ = f(x + h/2, u + h k₂/2)<br>k₄ = f(x + h, u + h k₃)<br>u(x + h) = u(x) + h(k₁ + 2k₂ + 2k₃ + k₄)/6</p>
+  <p>使用 Numerical Recipes 16.1 節的副程式：<code>rk4</code> 用四階隆巨-庫塔法前進一步，<code>rkdumb</code> 用固定步長反覆呼叫 <code>rk4</code>，從 x = 0 算到 x = 5。</p>
+  <p>這兩個副程式解的是一階聯立方程式，所以先令 y₁ = y、y₂ = y′、y₃ = y″、y₄ = y‴，把 N 階方程式轉換成 N 個一階方程式，寫在自己定義的副程式 <code>derivs</code> 裡。<code>rk4</code> 每一步的算法：</p>
+  <p class="eq">k₁ = h f(x, y)<br>k₂ = h f(x + h/2, y + k₁/2)<br>k₃ = h f(x + h/2, y + k₂/2)<br>k₄ = h f(x + h, y + k₃)<br>y(x + h) = y(x) + k₁/6 + k₂/3 + k₃/3 + k₄/6</p>
   <p>三題都用兩種方式驗算：</p>
   <ol>
     <li>和解析解逐點比較，看誤差大小。</li>
-    <li>把步長 h 減半。RK4 的整體誤差和 h⁴ 成正比，所以誤差應縮小約 2⁴ = 16 倍。</li>
+    <li>把步長 h 減半。整體誤差和 h⁴ 成正比，所以誤差應縮小約 2⁴ = 16 倍。</li>
   </ol>
 
   <h3 class="part">二階常微分方程式</h3>
   <dl>
     <dt>題目</dt><dd class="eq">y″ + 2y′ + 5y = 0</dd>
     <dt>初始條件</dt><dd>y(0) = 1，y′(0) = 1</dd>
-    <dt>化為一階</dt><dd>u₁′ = u₂<br>u₂′ = −2u₂ − 5u₁</dd>
+    <dt>化為一階</dt><dd>y₁′ = y₂<br>y₂′ = −2y₂ − 5y₁</dd>
     <dt>解析解</dt><dd>y = e<sup>−x</sup>(cos 2x + sin 2x)</dd>
   </dl>
-  <p>驗算一：h = 0.1，和解析解比較</p>
-  <div class="scroll"><table><tr><th>x</th><th>RK4</th><th>解析解</th><th>誤差</th></tr><tr><td>0.0</td><td>1.00000000</td><td>1.00000000</td><td>0</td></tr><tr><td>1.0</td><td>0.18141411</td><td>0.18141996</td><td>5.86×10<sup>−6</sup></td></tr><tr><td>2.0</td><td>−0.19089851</td><td>−0.19088312</td><td>1.54×10<sup>−5</sup></td></tr><tr><td>3.0</td><td>0.03390223</td><td>0.03389279</td><td>9.44×10<sup>−6</sup></td></tr><tr><td>4.0</td><td>0.01545611</td><td>0.01545580</td><td>3.09×10<sup>−7</sup></td></tr><tr><td>5.0</td><td>−0.00932145</td><td>−0.00931920</td><td>2.25×10<sup>−6</sup></td></tr></table></div>
+  <figure class="plot"><svg viewBox="0 0 700 300" role="img" aria-label="二階常微分方程式的數值解與解析解曲線"><text x="50" y="14">y(x)</text><line class="gl" x1="50" x2="680" y1="250.0" y2="250.0"/><text x="42" y="255.0" text-anchor="end">−0.5</text><line class="gl z" x1="50" x2="680" y1="193.8" y2="193.8"/><text x="42" y="198.8" text-anchor="end">0</text><line class="gl" x1="50" x2="680" y1="137.5" y2="137.5"/><text x="42" y="142.5" text-anchor="end">0.5</text><line class="gl" x1="50" x2="680" y1="81.2" y2="81.2"/><text x="42" y="86.2" text-anchor="end">1</text><line class="gl" x1="50" x2="680" y1="25.0" y2="25.0"/><text x="42" y="30.0" text-anchor="end">1.5</text><text x="50" y="272" text-anchor="middle">0</text><text x="176" y="272" text-anchor="middle">1</text><text x="302" y="272" text-anchor="middle">2</text><text x="428" y="272" text-anchor="middle">3</text><text x="554" y="272" text-anchor="middle">4</text><text x="680" y="272" text-anchor="middle">5</text><polyline class="ex" points="50.0,81.2 56.3,76.6 62.6,73.8 68.9,72.6 75.2,73.0 81.5,74.9 87.8,77.9 94.1,82.0 100.4,87.1 106.7,93.0 113.0,99.5 119.3,106.5 125.6,113.8 131.9,121.4 138.2,129.2 144.5,137.0 150.8,144.7 157.1,152.3 163.4,159.6 169.7,166.6 176.0,173.3 182.3,179.6 188.6,185.5 194.9,190.9 201.2,195.8 207.5,200.3 213.8,204.2 220.1,207.7 226.4,210.6 232.7,213.1 239.0,215.1 245.3,216.6 251.6,217.8 257.9,218.5 264.2,218.9 270.5,218.9 276.8,218.7 283.1,218.1 289.4,217.4 295.7,216.4 302.0,215.2 308.3,213.9 314.6,212.5 320.9,211.0 327.2,209.4 333.5,207.8 339.8,206.2 346.1,204.6 352.4,203.0 358.7,201.5 365.0,200.0 371.3,198.6 377.6,197.2 383.9,196.0 390.2,194.8 396.5,193.7 402.8,192.8 409.1,191.9 415.4,191.1 421.7,190.5 428.0,189.9 434.3,189.5 440.6,189.1 446.9,188.8 453.2,188.7 459.5,188.6 465.8,188.5 472.1,188.5 478.4,188.6 484.7,188.8 491.0,189.0 497.3,189.2 503.6,189.4 509.9,189.7 516.2,190.0 522.5,190.4 528.8,190.7 535.1,191.0 541.4,191.4 547.7,191.7 554.0,192.0 560.3,192.3 566.6,192.6 572.9,192.9 579.2,193.2 585.5,193.4 591.8,193.7 598.1,193.9 604.4,194.1 610.7,194.2 617.0,194.4 623.3,194.5 629.6,194.6 635.9,194.7 642.2,194.7 648.5,194.8 654.8,194.8 661.1,194.8 667.4,194.8 673.7,194.8 680.0,194.8"/><circle cx="50.0" cy="81.2" r="4"/><circle cx="75.2" cy="73.0" r="4"/><circle cx="100.4" cy="87.1" r="4"/><circle cx="125.6" cy="113.8" r="4"/><circle cx="150.8" cy="144.7" r="4"/><circle cx="176.0" cy="173.3" r="4"/><circle cx="201.2" cy="195.8" r="4"/><circle cx="226.4" cy="210.6" r="4"/><circle cx="251.6" cy="217.8" r="4"/><circle cx="276.8" cy="218.7" r="4"/><circle cx="302.0" cy="215.2" r="4"/><circle cx="327.2" cy="209.4" r="4"/><circle cx="352.4" cy="203.0" r="4"/><circle cx="377.6" cy="197.2" r="4"/><circle cx="402.8" cy="192.8" r="4"/><circle cx="428.0" cy="189.9" r="4"/><circle cx="453.2" cy="188.7" r="4"/><circle cx="478.4" cy="188.6" r="4"/><circle cx="503.6" cy="189.4" r="4"/><circle cx="528.8" cy="190.7" r="4"/><circle cx="554.0" cy="192.0" r="4"/><circle cx="579.2" cy="193.2" r="4"/><circle cx="604.4" cy="194.1" r="4"/><circle cx="629.6" cy="194.6" r="4"/><circle cx="654.8" cy="194.8" r="4"/><circle cx="680.0" cy="194.8" r="4"/><text x="365" y="295" text-anchor="middle">x</text></svg><figcaption>圓點是 <code>rkdumb</code> 的數值解（每 4 步取 1 點），曲線是解析解。</figcaption></figure>
+  <p>驗算一：h = 0.05，和解析解比較</p>
+  <div class="scroll"><table><tr><th>x</th><th>數值解</th><th>解析解</th><th>誤差</th></tr><tr><td>0.00</td><td>1.000000</td><td>1.000000</td><td>0</td></tr><tr><td>1.00</td><td>0.181419</td><td>0.181420</td><td>4.78×10<sup>−7</sup></td></tr><tr><td>2.00</td><td>−0.190884</td><td>−0.190883</td><td>8.60×10<sup>−7</sup></td></tr><tr><td>3.00</td><td>0.033893</td><td>0.033893</td><td>5.89×10<sup>−7</sup></td></tr><tr><td>4.00</td><td>0.015456</td><td>0.015456</td><td>7.75×10<sup>−9</sup></td></tr><tr><td>5.00</td><td>−0.009319</td><td>−0.009319</td><td>1.30×10<sup>−7</sup></td></tr></table></div>
   <p>驗算二：步長減半</p>
-  <div class="scroll"><table><tr><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>0.1000</td><td>2.29×10<sup>−5</sup></td><td>—</td></tr><tr><td>0.0500</td><td>1.39×10<sup>−6</sup></td><td>16.42</td></tr><tr><td>0.0250</td><td>8.59×10<sup>−8</sup></td><td>16.22</td></tr><tr><td>0.0125</td><td>5.33×10<sup>−9</sup></td><td>16.11</td></tr></table></div>
+  <div class="scroll"><table><tr><th>步數</th><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>25</td><td>0.200</td><td>3.82×10<sup>−4</sup></td><td>—</td></tr><tr><td>50</td><td>0.100</td><td>2.29×10<sup>−5</sup></td><td>16.71</td></tr><tr><td>100</td><td>0.050</td><td>1.39×10<sup>−6</sup></td><td>16.42</td></tr></table></div>
   <h3 class="part">三階常微分方程式</h3>
   <dl>
     <dt>題目</dt><dd class="eq">y‴ + y″ + 4y′ + 4y = 4x + 8</dd>
     <dt>初始條件</dt><dd>y(0) = 2，y′(0) = 2，y″(0) = 1</dd>
-    <dt>化為一階</dt><dd>u₁′ = u₂<br>u₂′ = u₃<br>u₃′ = 4x + 8 − u₃ − 4u₂ − 4u₁</dd>
+    <dt>化為一階</dt><dd>y₁′ = y₂<br>y₂′ = y₃<br>y₃′ = 4x + 8 − y₃ − 4y₂ − 4y₁</dd>
     <dt>解析解</dt><dd>y = e<sup>−x</sup> + sin 2x + x + 1</dd>
   </dl>
-  <p>驗算一：h = 0.1，和解析解比較</p>
-  <div class="scroll"><table><tr><th>x</th><th>RK4</th><th>解析解</th><th>誤差</th></tr><tr><td>0.0</td><td>2.00000000</td><td>2.00000000</td><td>0</td></tr><tr><td>1.0</td><td>3.27718412</td><td>3.27717687</td><td>7.25×10<sup>−6</sup></td></tr><tr><td>2.0</td><td>2.37857409</td><td>2.37853279</td><td>4.13×10<sup>−5</sup></td></tr><tr><td>3.0</td><td>3.77029970</td><td>3.77037157</td><td>7.19×10<sup>−5</sup></td></tr><tr><td>4.0</td><td>6.00767174</td><td>6.00767389</td><td>2.14×10<sup>−6</sup></td></tr><tr><td>5.0</td><td>5.46283918</td><td>5.46271684</td><td>1.22×10<sup>−4</sup></td></tr></table></div>
+  <figure class="plot"><svg viewBox="0 0 700 300" role="img" aria-label="三階常微分方程式的數值解與解析解曲線"><text x="50" y="14">y(x)</text><line class="gl" x1="50" x2="680" y1="250.0" y2="250.0"/><text x="42" y="255.0" text-anchor="end">2</text><line class="gl" x1="50" x2="680" y1="175.0" y2="175.0"/><text x="42" y="180.0" text-anchor="end">4</text><line class="gl" x1="50" x2="680" y1="100.0" y2="100.0"/><text x="42" y="105.0" text-anchor="end">6</text><line class="gl" x1="50" x2="680" y1="25.0" y2="25.0"/><text x="42" y="30.0" text-anchor="end">8</text><text x="50" y="272" text-anchor="middle">0</text><text x="176" y="272" text-anchor="middle">1</text><text x="302" y="272" text-anchor="middle">2</text><text x="428" y="272" text-anchor="middle">3</text><text x="554" y="272" text-anchor="middle">4</text><text x="680" y="272" text-anchor="middle">5</text><polyline class="ex" points="50.0,250.0 56.3,246.2 62.6,242.4 68.9,238.5 75.2,234.7 81.5,230.9 87.8,227.3 94.1,223.8 100.4,220.5 106.7,217.3 113.0,214.4 119.3,211.8 125.6,209.5 131.9,207.4 138.2,205.7 144.5,204.3 150.8,203.2 157.1,202.4 163.4,202.0 169.7,201.9 176.0,202.1 182.3,202.6 188.6,203.4 194.9,204.5 201.2,205.9 207.5,207.4 213.8,209.2 220.1,211.1 226.4,213.2 232.7,215.4 239.0,217.6 245.3,219.9 251.6,222.1 257.9,224.3 264.2,226.5 270.5,228.5 276.8,230.4 283.1,232.1 289.4,233.6 295.7,234.8 302.0,235.8 308.3,236.5 314.6,236.8 320.9,236.9 327.2,236.5 333.5,235.8 339.8,234.8 346.1,233.3 352.4,231.5 358.7,229.2 365.0,226.6 371.3,223.7 377.6,220.3 383.9,216.7 390.2,212.7 396.5,208.4 402.8,203.9 409.1,199.1 415.4,194.1 421.7,188.9 428.0,183.6 434.3,178.2 440.6,172.7 446.9,167.1 453.2,161.6 459.5,156.1 465.8,150.7 472.1,145.4 478.4,140.2 484.7,135.2 491.0,130.5 497.3,126.0 503.6,121.7 509.9,117.8 516.2,114.1 522.5,110.8 528.8,107.9 535.1,105.3 541.4,103.0 547.7,101.2 554.0,99.7 560.3,98.6 566.6,97.9 572.9,97.5 579.2,97.4 585.5,97.6 591.8,98.2 598.1,99.0 604.4,100.1 610.7,101.4 617.0,102.9 623.3,104.5 629.6,106.3 635.9,108.1 642.2,110.0 648.5,111.9 654.8,113.7 661.1,115.5 667.4,117.2 673.7,118.8 680.0,120.1"/><circle cx="50.0" cy="250.0" r="4"/><circle cx="75.2" cy="234.7" r="4"/><circle cx="100.4" cy="220.5" r="4"/><circle cx="125.6" cy="209.5" r="4"/><circle cx="150.8" cy="203.2" r="4"/><circle cx="176.0" cy="202.1" r="4"/><circle cx="201.2" cy="205.9" r="4"/><circle cx="226.4" cy="213.2" r="4"/><circle cx="251.6" cy="222.1" r="4"/><circle cx="276.8" cy="230.4" r="4"/><circle cx="302.0" cy="235.8" r="4"/><circle cx="327.2" cy="236.5" r="4"/><circle cx="352.4" cy="231.5" r="4"/><circle cx="377.6" cy="220.3" r="4"/><circle cx="402.8" cy="203.9" r="4"/><circle cx="428.0" cy="183.6" r="4"/><circle cx="453.2" cy="161.6" r="4"/><circle cx="478.4" cy="140.2" r="4"/><circle cx="503.6" cy="121.7" r="4"/><circle cx="528.8" cy="107.9" r="4"/><circle cx="554.0" cy="99.7" r="4"/><circle cx="579.2" cy="97.4" r="4"/><circle cx="604.4" cy="100.1" r="4"/><circle cx="629.6" cy="106.3" r="4"/><circle cx="654.8" cy="113.7" r="4"/><circle cx="680.0" cy="120.1" r="4"/><text x="365" y="295" text-anchor="middle">x</text></svg><figcaption>圓點是 <code>rkdumb</code> 的數值解（每 4 步取 1 點），曲線是解析解。</figcaption></figure>
+  <p>驗算一：h = 0.05，和解析解比較</p>
+  <div class="scroll"><table><tr><th>x</th><th>數值解</th><th>解析解</th><th>誤差</th></tr><tr><td>0.00</td><td>2.000000</td><td>2.000000</td><td>0</td></tr><tr><td>1.00</td><td>3.277177</td><td>3.277177</td><td>5.85×10<sup>−7</sup></td></tr><tr><td>2.00</td><td>2.378535</td><td>2.378533</td><td>2.40×10<sup>−6</sup></td></tr><tr><td>3.00</td><td>3.770367</td><td>3.770372</td><td>4.66×10<sup>−6</sup></td></tr><tr><td>4.00</td><td>6.007674</td><td>6.007674</td><td>4.21×10<sup>−7</sup></td></tr><tr><td>5.00</td><td>5.462724</td><td>5.462717</td><td>7.35×10<sup>−6</sup></td></tr></table></div>
   <p>驗算二：步長減半</p>
-  <div class="scroll"><table><tr><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>0.1000</td><td>1.28×10<sup>−4</sup></td><td>—</td></tr><tr><td>0.0500</td><td>7.97×10<sup>−6</sup></td><td>16.06</td></tr><tr><td>0.0250</td><td>4.96×10<sup>−7</sup></td><td>16.07</td></tr><tr><td>0.0125</td><td>3.09×10<sup>−8</sup></td><td>16.03</td></tr></table></div>
+  <div class="scroll"><table><tr><th>步數</th><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>25</td><td>0.200</td><td>2.07×10<sup>−3</sup></td><td>—</td></tr><tr><td>50</td><td>0.100</td><td>1.28×10<sup>−4</sup></td><td>16.16</td></tr><tr><td>100</td><td>0.050</td><td>7.97×10<sup>−6</sup></td><td>16.06</td></tr></table></div>
   <h3 class="part">四階常微分方程式</h3>
   <dl>
     <dt>題目</dt><dd class="eq">y⁗ + 5y″ + 4y = 4x</dd>
     <dt>初始條件</dt><dd>y(0) = 1，y′(0) = 3，y″(0) = −1，y‴(0) = −8</dd>
-    <dt>化為一階</dt><dd>u₁′ = u₂<br>u₂′ = u₃<br>u₃′ = u₄<br>u₄′ = 4x − 5u₃ − 4u₁</dd>
+    <dt>化為一階</dt><dd>y₁′ = y₂<br>y₂′ = y₃<br>y₃′ = y₄<br>y₄′ = 4x − 5y₃ − 4y₁</dd>
     <dt>解析解</dt><dd>y = cos x + sin 2x + x</dd>
   </dl>
-  <p>驗算一：h = 0.1，和解析解比較</p>
-  <div class="scroll"><table><tr><th>x</th><th>RK4</th><th>解析解</th><th>誤差</th></tr><tr><td>0.0</td><td>1.00000000</td><td>1.00000000</td><td>0</td></tr><tr><td>1.0</td><td>2.44960731</td><td>2.44959973</td><td>7.58×10<sup>−6</sup></td></tr><tr><td>2.0</td><td>0.82709329</td><td>0.82705067</td><td>4.26×10<sup>−5</sup></td></tr><tr><td>3.0</td><td>1.73052055</td><td>1.73059201</td><td>7.14×10<sup>−5</sup></td></tr><tr><td>4.0</td><td>4.33571009</td><td>4.33571463</td><td>4.54×10<sup>−6</sup></td></tr><tr><td>5.0</td><td>4.73975931</td><td>4.73964107</td><td>1.18×10<sup>−4</sup></td></tr></table></div>
+  <figure class="plot"><svg viewBox="0 0 700 300" role="img" aria-label="四階常微分方程式的數值解與解析解曲線"><text x="50" y="14">y(x)</text><line class="gl z" x1="50" x2="680" y1="250.0" y2="250.0"/><text x="42" y="255.0" text-anchor="end">0</text><line class="gl" x1="50" x2="680" y1="175.0" y2="175.0"/><text x="42" y="180.0" text-anchor="end">2</text><line class="gl" x1="50" x2="680" y1="100.0" y2="100.0"/><text x="42" y="105.0" text-anchor="end">4</text><line class="gl" x1="50" x2="680" y1="25.0" y2="25.0"/><text x="42" y="30.0" text-anchor="end">6</text><text x="50" y="272" text-anchor="middle">0</text><text x="176" y="272" text-anchor="middle">1</text><text x="302" y="272" text-anchor="middle">2</text><text x="428" y="272" text-anchor="middle">3</text><text x="554" y="272" text-anchor="middle">4</text><text x="680" y="272" text-anchor="middle">5</text><polyline class="ex" points="50.0,212.5 56.3,206.9 62.6,201.5 68.9,196.2 75.2,191.1 81.5,186.3 87.8,181.8 94.1,177.5 100.4,173.6 106.7,170.0 113.0,166.8 119.3,164.0 125.6,161.6 131.9,159.6 138.2,158.1 144.5,157.0 150.8,156.4 157.1,156.2 163.4,156.4 169.7,157.1 176.0,158.1 182.3,159.6 188.6,161.4 194.9,163.6 201.2,166.1 207.5,168.9 213.8,171.9 220.1,175.1 226.4,178.6 232.7,182.1 239.0,185.8 245.3,189.5 251.6,193.3 257.9,197.0 264.2,200.7 270.5,204.2 276.8,207.6 283.1,210.8 289.4,213.8 295.7,216.5 302.0,219.0 308.3,221.1 314.6,222.9 320.9,224.3 327.2,225.3 333.5,225.8 339.8,226.0 346.1,225.7 352.4,225.0 358.7,223.9 365.0,222.3 371.3,220.2 377.6,217.8 383.9,214.9 390.2,211.6 396.5,208.0 402.8,204.0 409.1,199.7 415.4,195.1 421.7,190.2 428.0,185.1 434.3,179.8 440.6,174.3 446.9,168.7 453.2,163.1 459.5,157.3 465.8,151.6 472.1,145.9 478.4,140.2 484.7,134.7 491.0,129.2 497.3,124.0 503.6,118.9 509.9,114.0 516.2,109.4 522.5,105.0 528.8,100.9 535.1,97.0 541.4,93.5 547.7,90.3 554.0,87.4 560.3,84.8 566.6,82.5 572.9,80.5 579.2,78.8 585.5,77.4 591.8,76.2 598.1,75.3 604.4,74.6 610.7,74.1 617.0,73.7 623.3,73.5 629.6,73.3 635.9,73.3 642.2,73.3 648.5,73.3 654.8,73.3 661.1,73.2 667.4,73.0 673.7,72.7 680.0,72.3"/><circle cx="50.0" cy="212.5" r="4"/><circle cx="75.2" cy="191.1" r="4"/><circle cx="100.4" cy="173.6" r="4"/><circle cx="125.6" cy="161.6" r="4"/><circle cx="150.8" cy="156.4" r="4"/><circle cx="176.0" cy="158.1" r="4"/><circle cx="201.2" cy="166.1" r="4"/><circle cx="226.4" cy="178.6" r="4"/><circle cx="251.6" cy="193.3" r="4"/><circle cx="276.8" cy="207.6" r="4"/><circle cx="302.0" cy="219.0" r="4"/><circle cx="327.2" cy="225.3" r="4"/><circle cx="352.4" cy="225.0" r="4"/><circle cx="377.6" cy="217.8" r="4"/><circle cx="402.8" cy="204.0" r="4"/><circle cx="428.0" cy="185.1" r="4"/><circle cx="453.2" cy="163.1" r="4"/><circle cx="478.4" cy="140.2" r="4"/><circle cx="503.6" cy="118.9" r="4"/><circle cx="528.8" cy="100.9" r="4"/><circle cx="554.0" cy="87.4" r="4"/><circle cx="579.2" cy="78.8" r="4"/><circle cx="604.4" cy="74.6" r="4"/><circle cx="629.6" cy="73.3" r="4"/><circle cx="654.8" cy="73.3" r="4"/><circle cx="680.0" cy="72.3" r="4"/><text x="365" y="295" text-anchor="middle">x</text></svg><figcaption>圓點是 <code>rkdumb</code> 的數值解（每 4 步取 1 點），曲線是解析解。</figcaption></figure>
+  <p>驗算一：h = 0.05，和解析解比較</p>
+  <div class="scroll"><table><tr><th>x</th><th>數值解</th><th>解析解</th><th>誤差</th></tr><tr><td>0.00</td><td>1.000000</td><td>1.000000</td><td>0</td></tr><tr><td>1.00</td><td>2.449600</td><td>2.449600</td><td>6.08×10<sup>−7</sup></td></tr><tr><td>2.00</td><td>0.827053</td><td>0.827051</td><td>2.48×10<sup>−6</sup></td></tr><tr><td>3.00</td><td>1.730587</td><td>1.730592</td><td>4.64×10<sup>−6</sup></td></tr><tr><td>4.00</td><td>4.335715</td><td>4.335715</td><td>2.66×10<sup>−7</sup></td></tr><tr><td>5.00</td><td>4.739648</td><td>4.739641</td><td>7.09×10<sup>−6</sup></td></tr></table></div>
   <p>驗算二：步長減半</p>
-  <div class="scroll"><table><tr><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>0.1000</td><td>1.24×10<sup>−4</sup></td><td>—</td></tr><tr><td>0.0500</td><td>7.72×10<sup>−6</sup></td><td>16.06</td></tr><tr><td>0.0250</td><td>4.80×10<sup>−7</sup></td><td>16.07</td></tr><tr><td>0.0125</td><td>3.00×10<sup>−8</sup></td><td>16.03</td></tr></table></div>
+  <div class="scroll"><table><tr><th>步數</th><th>h</th><th>最大誤差</th><th>縮小倍數</th></tr><tr><td>25</td><td>0.200</td><td>2.00×10<sup>−3</sup></td><td>—</td></tr><tr><td>50</td><td>0.100</td><td>1.24×10<sup>−4</sup></td><td>16.15</td></tr><tr><td>100</td><td>0.050</td><td>7.72×10<sup>−6</sup></td><td>16.06</td></tr></table></div>
   <h3 class="part">結論</h3>
-  <p>h = 0.1 時，三題在 0 ≤ x ≤ 5 的最大誤差都不超過 1.3×10<sup>−4</sup>。步長每減半，誤差縮小約 16 倍，符合四階方法的理論值，所以程式與解答正確。</p>
+  <p>h = 0.05 時，三題在 0 ≤ x ≤ 5 的最大誤差都不超過 8.0×10<sup>−6</sup>。步長每減半，誤差縮小約 16 倍，符合四階方法的理論值，所以數值解正確。</p>
   <h3 class="part">程式</h3>
-  <p>二、三、四階共用同一個 RK4 副程式。要換成其他方程式，只要修改 <code>highest</code>（最高階導數）、<code>exact</code>（解析解）和主程式的初始條件。</p>
-  <figure class="code"><figcaption>rk4_ode.f90</figcaption><pre><code>! 模組：放三個題目的微分方程式與通用 RK4 副程式
-module rk4_mod
-    implicit none
-    ! 64 位元倍精度實數
-    integer, parameter :: dp = kind(1.0d0)
-contains
+  <figure class="code"><figcaption>rk_main.f</figcaption><pre><code>      program rk_main
+c     使用 Numerical Recipes 的 rkdumb 與 rk4 求解二、三、四階
+c     常微分方程式，並與解析解比較
+      implicit none
+      integer NMAX, NSTPMX, nvar, nstep, i, k
+      parameter (NMAX=50, NSTPMX=200)
+      real x1, x2, vstart(NMAX), xx(NSTPMX), y(NMAX,NSTPMX)
+      real exact, err, errmax, prev
+      character*8 fname
+      external derivs, exact
+c     rkdumb 把每一步的結果存在 /path/
+      common /path/ xx, y
+c     /order/ 告訴 derivs 現在解的是幾階
+      common /order/ nvar
 
-    ! 最高階導數 y^(n) = f(x, y, y&#x27;, ..., y^(n-1))
-    ! 其中 u(1)=y, u(2)=y&#x27;, u(3)=y&#x27;&#x27;, u(4)=y&#x27;&#x27;&#x27;
-    ! 要換題目，只要改這裡、exact 與主程式的初始條件
-    function highest(n, x, u) result(f)
-        integer, intent(in) :: n
-        real(dp), intent(in) :: x, u(n)
-        real(dp) :: f
-        select case (n)
-        case (2)   ! y&#x27;&#x27; + 2y&#x27; + 5y = 0
-            f = -2*u(2) - 5*u(1)
-        case (3)   ! y&#x27;&#x27;&#x27; + y&#x27;&#x27; + 4y&#x27; + 4y = 4x + 8
-            f = 4*x + 8 - u(3) - 4*u(2) - 4*u(1)
-        case (4)   ! y&#x27;&#x27;&#x27;&#x27; + 5y&#x27;&#x27; + 4y = 4x
-            f = 4*x - 5*u(3) - 4*u(1)
-        case default
-            stop &#x27;n must be 2, 3 or 4&#x27;
-        end select
-    end function highest
+      x1 = 0.0
+      x2 = 5.0
+      do nvar=2,4
+        write (*,&#x27;(/,a,i2)&#x27;) &#x27; Order of ODE :&#x27;, nvar
 
-    ! 解析解，驗算用
-    function exact(n, x) result(y)
-        integer, intent(in) :: n
-        real(dp), intent(in) :: x
-        real(dp) :: y
-        select case (n)
-        case (2)
-            y = exp(-x)*(cos(2*x) + sin(2*x))
-        case (3)
-            y = exp(-x) + sin(2*x) + x + 1
-        case (4)
-            y = cos(x) + sin(2*x) + x
-        case default
-            stop &#x27;n must be 2, 3 or 4&#x27;
-        end select
-    end function exact
+c       驗算二：步數加倍（h 減半），最大誤差應縮小約 16 倍
+        write (*,*) &#x27;   nstep       h    max error     ratio&#x27;
+        prev = 0.0
+        do k=0,2
+          nstep = 25*2**k
+          call init(nvar, vstart)
+          call rkdumb(vstart,nvar,x1,x2,nstep,derivs)
+          errmax = 0.0
+          do i=1,nstep+1
+            errmax = max(errmax, abs(y(1,i)-exact(xx(i))))
+          enddo
+          if (k.eq.0) then
+            write (*,&#x27;(i9,f8.3,es13.3)&#x27;) nstep, (x2-x1)/nstep, errmax
+          else
+            write (*,&#x27;(i9,f8.3,es13.3,f10.2)&#x27;) nstep, (x2-x1)/nstep,
+     &amp;        errmax, prev/errmax
+          endif
+          prev = errmax
+        enddo
 
-    ! 把 n 階方程式化成 n 個一階聯立方程式
-    function deriv(n, x, u) result(du)
-        integer, intent(in) :: n
-        real(dp), intent(in) :: x, u(n)
-        real(dp) :: du(n)
-        du(1:n-1) = u(2:n)          ! u1&#x27;=u2, u2&#x27;=u3, ...
-        du(n) = highest(n, x, u)    ! 最後一式就是原方程式
-    end function deriv
+c       驗算一：列出 h = 0.05 的數值解、解析解與誤差
+        write (*,*) &#x27;      x     numerical         exact        error&#x27;
+        do i=1,nstep+1,20
+          err = abs(y(1,i)-exact(xx(i)))
+          write (*,&#x27;(f8.2,2f14.6,es13.3)&#x27;) xx(i), y(1,i),
+     &amp;      exact(xx(i)), err
+        enddo
 
-    ! 四階隆巨-庫塔法前進一步
-    subroutine rk4_step(n, x, u, h)
-        integer, intent(in) :: n
-        real(dp), intent(in) :: x, h
-        real(dp), intent(inout) :: u(n)
-        real(dp) :: k1(n), k2(n), k3(n), k4(n)
-        k1 = deriv(n, x,       u)
-        k2 = deriv(n, x + h/2, u + h/2*k1)
-        k3 = deriv(n, x + h/2, u + h/2*k2)
-        k4 = deriv(n, x + h,   u + h*k3)
-        u = u + h/6*(k1 + 2*k2 + 2*k3 + k4)
-    end subroutine rk4_step
-end module rk4_mod
+c       把數值解寫入檔案，供畫圖使用
+        write (fname,&#x27;(a,i1,a)&#x27;) &#x27;ode&#x27;, nvar, &#x27;.dat&#x27;
+        open (unit=30, file=fname)
+        do i=1,nstep+1
+          write (30,*) xx(i), y(1,i), exact(xx(i))
+        enddo
+        close (30)
+      enddo
+      end
 
-program rk4_ode
-    use rk4_mod
-    implicit none
-    call solve(2, [1.0_dp, 1.0_dp])
-    call solve(3, [2.0_dp, 2.0_dp, 1.0_dp])
-    call solve(4, [1.0_dp, 3.0_dp, -1.0_dp, -8.0_dp])
-contains
+c     初始條件：v(1)=y, v(2)=y&#x27;, v(3)=y&#x27;&#x27;, v(4)=y&#x27;&#x27;&#x27;
+      subroutine init(n, v)
+      implicit none
+      integer n
+      real v(*)
+      if (n.eq.2) then
+        v(1) = 1.0
+        v(2) = 1.0
+      else if (n.eq.3) then
+        v(1) = 2.0
+        v(2) = 2.0
+        v(3) = 1.0
+      else
+        v(1) = 1.0
+        v(2) = 3.0
+        v(3) = -1.0
+        v(4) = -8.0
+      endif
+      end
 
-    subroutine solve(n, u0)
-        integer, intent(in) :: n
-        real(dp), intent(in) :: u0(n)
-        real(dp), parameter :: xend = 5.0_dp
-        real(dp) :: u(n), x, h, err, errmax, prev
-        integer :: i, j, steps
+c     把 n 階方程式化成 n 個一階方程式，dydx(i) 是 y(i) 的導數
+      subroutine derivs(x, y, dydx)
+      implicit none
+      integer nvar, i
+      real x, y(*), dydx(*)
+      common /order/ nvar
+      do i=1,nvar-1
+        dydx(i) = y(i+1)
+      enddo
+      if (nvar.eq.2) then
+c       y&#x27;&#x27; + 2y&#x27; + 5y = 0
+        dydx(2) = -2.0*y(2) - 5.0*y(1)
+      else if (nvar.eq.3) then
+c       y&#x27;&#x27;&#x27; + y&#x27;&#x27; + 4y&#x27; + 4y = 4x + 8
+        dydx(3) = 4.0*x + 8.0 - y(3) - 4.0*y(2) - 4.0*y(1)
+      else
+c       y&#x27;&#x27;&#x27;&#x27; + 5y&#x27;&#x27; + 4y = 4x
+        dydx(4) = 4.0*x - 5.0*y(3) - 4.0*y(1)
+      endif
+      end
 
-        ! 驗算一：h = 0.1，逐點和解析解比較
-        write(*, &#x27;(/,A,I0,A)&#x27;) &#x27;=== &#x27;, n, &#x27; 階 ODE, h = 0.1 ===&#x27;
-        write(*, &#x27;(A5,2A16,A13)&#x27;) &#x27;x&#x27;, &#x27;RK4&#x27;, &#x27;exact&#x27;, &#x27;|error|&#x27;
-        h = 0.1_dp
-        u = u0
-        do i = 0, 50
-            x = i*h
-            if (mod(i, 10) == 0) write(*, &#x27;(F5.1,2F16.8,ES13.3)&#x27;) &amp;
-                x, u(1), exact(n, x), abs(u(1) - exact(n, x))
-            call rk4_step(n, x, u, h)
-        end do
+c     解析解，驗算用
+      real function exact(x)
+      implicit none
+      integer nvar
+      real x
+      common /order/ nvar
+      if (nvar.eq.2) then
+        exact = exp(-x)*(cos(2.0*x) + sin(2.0*x))
+      else if (nvar.eq.3) then
+        exact = exp(-x) + sin(2.0*x) + x + 1.0
+      else
+        exact = cos(x) + sin(2.0*x) + x
+      endif
+      end</code></pre></figure>
+  <p>副程式 <code>rkdumb.f</code> 和 <code>rk4.f</code> 使用課程網站提供的 Numerical Recipes 原檔，沒有修改。執行結果：</p>
+  <figure class="code"><figcaption>執行結果</figcaption><pre><code>$ gfortran -w -std=legacy -fdefault-real-8 rk_main.f rkdumb.f rk4.f -o rk_main
+$ ./rk_main
 
-        ! 驗算二：步長減半，最大誤差應縮小約 2**4 = 16 倍
-        write(*, &#x27;(A8,A14,A9)&#x27;) &#x27;h&#x27;, &#x27;max|error|&#x27;, &#x27;ratio&#x27;
-        prev = 0
-        do j = 0, 3
-            steps = 50*2**j
-            h = xend/steps
-            u = u0
-            errmax = 0
-            do i = 0, steps - 1
-                call rk4_step(n, i*h, u, h)
-                err = abs(u(1) - exact(n, (i + 1)*h))
-                errmax = max(errmax, err)
-            end do
-            if (j == 0) then
-                write(*, &#x27;(F8.4,ES14.3,A9)&#x27;) h, errmax, &#x27;-&#x27;
-            else
-                write(*, &#x27;(F8.4,ES14.3,F9.2)&#x27;) h, errmax, prev/errmax
-            end if
-            prev = errmax
-        end do
-    end subroutine solve
-end program rk4_ode</code></pre></figure>
-  <p>以 gfortran 13.3 編譯執行，輸出如下：</p>
-  <figure class="code"><figcaption>執行結果</figcaption><pre><code>$ gfortran -Wall rk4_ode.f90 -o rk4_ode
-$ ./rk4_ode
-=== 2 階 ODE, h = 0.1 ===
-    x             RK4           exact      |error|
-  0.0      1.00000000      1.00000000    0.000E+00
-  1.0      0.18141411      0.18141996    5.855E-06
-  2.0     -0.19089851     -0.19088312    1.539E-05
-  3.0      0.03390223      0.03389279    9.444E-06
-  4.0      0.01545611      0.01545580    3.090E-07
-  5.0     -0.00932145     -0.00931920    2.248E-06
-       h    max|error|    ratio
-  0.1000     2.288E-05        -
-  0.0500     1.393E-06    16.42
-  0.0250     8.593E-08    16.22
-  0.0125     5.334E-09    16.11
+ Order of ODE : 2
+    nstep       h    max error     ratio
+       25   0.200    3.823E-04
+       50   0.100    2.288E-05     16.71
+      100   0.050    1.393E-06     16.42
+       x     numerical         exact        error
+    0.00      1.000000      1.000000    0.000E+00
+    1.00      0.181419      0.181420    4.784E-07
+    2.00     -0.190884     -0.190883    8.603E-07
+    3.00      0.033893      0.033893    5.894E-07
+    4.00      0.015456      0.015456    7.746E-09
+    5.00     -0.009319     -0.009319    1.300E-07
 
-=== 3 階 ODE, h = 0.1 ===
-    x             RK4           exact      |error|
-  0.0      2.00000000      2.00000000    0.000E+00
-  1.0      3.27718412      3.27717687    7.251E-06
-  2.0      2.37857409      2.37853279    4.130E-05
-  3.0      3.77029970      3.77037157    7.188E-05
-  4.0      6.00767174      6.00767389    2.141E-06
-  5.0      5.46283918      5.46271684    1.223E-04
-       h    max|error|    ratio
-  0.1000     1.280E-04        -
-  0.0500     7.968E-06    16.06
-  0.0250     4.958E-07    16.07
-  0.0125     3.093E-08    16.03
+ Order of ODE : 3
+    nstep       h    max error     ratio
+       25   0.200    2.068E-03
+       50   0.100    1.280E-04     16.16
+      100   0.050    7.968E-06     16.06
+       x     numerical         exact        error
+    0.00      2.000000      2.000000    0.000E+00
+    1.00      3.277177      3.277177    5.849E-07
+    2.00      2.378535      2.378533    2.396E-06
+    3.00      3.770367      3.770372    4.659E-06
+    4.00      6.007674      6.007674    4.215E-07
+    5.00      5.462724      5.462717    7.346E-06
 
-=== 4 階 ODE, h = 0.1 ===
-    x             RK4           exact      |error|
-  0.0      1.00000000      1.00000000    0.000E+00
-  1.0      2.44960731      2.44959973    7.579E-06
-  2.0      0.82709329      0.82705067    4.263E-05
-  3.0      1.73052055      1.73059201    7.145E-05
-  4.0      4.33571009      4.33571463    4.540E-06
-  5.0      4.73975931      4.73964107    1.182E-04
-       h    max|error|    ratio
-  0.1000     1.239E-04        -
-  0.0500     7.716E-06    16.06
-  0.0250     4.801E-07    16.07
-  0.0125     2.995E-08    16.03</code></pre></figure>
+ Order of ODE : 4
+    nstep       h    max error     ratio
+       25   0.200    2.002E-03
+       50   0.100    1.239E-04     16.15
+      100   0.050    7.716E-06     16.06
+       x     numerical         exact        error
+    0.00      1.000000      1.000000    0.000E+00
+    1.00      2.449600      2.449600    6.076E-07
+    2.00      0.827053      0.827051    2.477E-06
+    3.00      1.730587      1.730592    4.639E-06
+    4.00      4.335715      4.335715    2.657E-07
+    5.00      4.739648      4.739641    7.092E-06</code></pre></figure>
+</section>
+
+<section class="q" id="ref">
+  <h2>參考資料</h2>
+  <ul>
+    <li>W. H. Press 等人，<i>Numerical Recipes in Fortran 77</i>，2.1 節（gaussj）、16.1 節（rk4、rkdumb）。副程式版權屬 Numerical Recipes Software，本頁不列出原始碼。</li>
+    <li><a href="http://boson4.phys.tku.edu.tw/AI_numerical_methods/index.html">李明憲老師 AI 數值方法課程網站</a></li>
+    <li><a href="http://boson4.phys.tku.edu.tw/numerical_methods/example_main-programs_01.htm">李明憲老師 範例主程式</a>（第 1 題主程式參考其中的 gauss_main2）</li>
+  </ul>
 </section>
 
 </div>
